@@ -3,7 +3,7 @@
   "target_image": "data/coco_sample/images/000000397133.jpg",
   "detections": [
     {
-      "label": "reference_object",
+      "label": "person",
       "bbox_relative": [
         607.0,
         171.0,

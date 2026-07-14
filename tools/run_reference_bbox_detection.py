@@ -14,17 +14,16 @@ if __package__ in {None, ""}:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 try:
-    from .vlm_detection_core import BBox, parse_raw_response
+    from .vlm_detection_core import BBox, parse_reference_response
     from .vlm_detection_outputs import dependency_versions, runtime_info, write_jsonl
     from .vlm_detection_render import draw_detections
 except ImportError:
-    from vlm_detection_core import BBox, parse_raw_response
+    from vlm_detection_core import BBox, parse_reference_response
     from vlm_detection_outputs import dependency_versions, runtime_info, write_jsonl
     from vlm_detection_render import draw_detections
 
 
 DEFAULT_MODEL = "Qwen/Qwen3-VL-2B-Instruct"
-REFERENCE_LABEL = "reference_object"
 
 
 @dataclass(frozen=True, slots=True)
@@ -60,11 +59,11 @@ def main() -> int:
         mm_encoder_tp_mode="data",
     )
 
-    prompt = _reference_prompt()
+    prompt = reference_prompt()
     model_input = _prepare_model_input(boxed_reference, inputs.target_image, prompt, processor)
     outputs = llm.generate([model_input], sampling_params=sampling_params)
     raw_response = outputs[0].outputs[0].text
-    parsed = parse_raw_response(raw_response, (REFERENCE_LABEL,))
+    parsed = parse_reference_response(raw_response)
     rendered_target = images_dir / f"{inputs.target_image.stem}__reference_match.jpg"
     draw_detections(inputs.target_image, rendered_target, parsed.detections)
 
@@ -169,12 +168,15 @@ def _prepare_reference_image(inputs: ReferenceInputs, images_dir: Path) -> Path:
     return target
 
 
-def _reference_prompt() -> str:
+def reference_prompt() -> str:
     return (
         "Image 1 contains one reference object highlighted by a red bounding box. "
-        "Image 2 is the search image. Locate every object in Image 2 that matches the highlighted reference object. "
-        f'Return only a valid JSON array. Each element must be exactly {{"bbox_2d": [x1, y1, x2, y2], "label": "{REFERENCE_LABEL}"}}. '
-        "Use relative coordinates from 0 to 1000 for Image 2. Return [] when no matching object is visible."
+        "Infer the same fine-grained visual class or type of the boxed object, not the exact same physical object identity. "
+        "For example, if the boxed object is a golden retriever, find all golden retrievers or very similar retriever-type dogs, not every dog and not only that one individual dog. "
+        "Image 2 is the search image. Locate every object in Image 2 from the same breed, model, subtype, or visually similar category as the boxed reference. "
+        'Return only a valid JSON array. Each element must be exactly {"bbox_2d": [x1, y1, x2, y2], "label": "<inferred same class/type>"}. '
+        'The label should name the inferred class/type, such as "golden retriever" when appropriate. '
+        "Use relative coordinates from 0 to 1000 for Image 2. Return [] when no same-class or same-type object is visible."
     )
 
 

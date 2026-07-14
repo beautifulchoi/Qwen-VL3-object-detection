@@ -1,6 +1,6 @@
 {
-  "start_time": "2026-07-14T14:55:58.644612+00:00",
-  "end_time": "2026-07-14T14:57:20.507368+00:00",
+  "start_time": "2026-07-14T15:29:08.151485+00:00",
+  "end_time": "2026-07-14T15:30:30.030342+00:00",
   "model_checkpoint": "Qwen/Qwen3-VL-2B-Instruct",
   "runtime": {
     "operating_system": "Linux-6.8.0-85-generic-x86_64-with-glibc2.35",

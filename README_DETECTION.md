@@ -117,15 +117,20 @@ LD_LIBRARY_PATH=$PWD/.venv/lib/python3.10/site-packages/nvidia/cu13/lib:${LD_LIB
   --max-new-tokens 1024
 ```
 
-This mode sends two images in one vLLM request. Image 1 is the boxed reference; image 2 is the target image. The prompt asks the model to localize target-image objects matching the object inside the reference box.
+This mode sends two images in one vLLM request. Image 1 is the boxed reference; image 2 is the target image. The prompt asks the model to infer the boxed object's fine-grained visual class or type, then localize target-image objects from that same class/type. It is not intended to track the exact same physical object identity. For example, a boxed retriever should make the model look for all retrievers or very similar retriever-type dogs, not every dog and not only the individual dog in the reference image. Reference-mode output labels are accepted as model-inferred class/type names and are not filtered against a fixed text prompt class list.
 
 Outputs:
 
 ```text
-outputs/raw_responses.jsonl
+outputs/raw_responses.jsonl              # prompt-driven mode
 outputs/predictions.jsonl
 outputs/run_summary.json
 outputs/images/
+
+outputs_reference_bbox_2b/raw_response.jsonl   # reference-bbox mode
+outputs_reference_bbox_2b/prediction.json
+outputs_reference_bbox_2b/run_summary.json
+outputs_reference_bbox_2b/images/
 ```
 
 ## Verification
@@ -136,6 +141,6 @@ Parser tests:
 .venv/bin/python -m unittest tests/test_detection_core.py
 ```
 
-The runner validates that raw/prediction JSONL counts match, summary counts match the JSONL files, rendered images exist and are readable, predicted labels are requested labels, and pixel boxes are inside original image bounds.
+The prompt-driven runner validates that raw/prediction JSONL counts match, summary counts match the JSONL files, rendered images exist and are readable, predicted labels are requested labels, and pixel boxes are inside original image bounds. The reference-bbox runner validates and renders model-inferred class/type labels instead of filtering labels against a fixed requested class list.
 
 Known limitations: this is qualitative grounding, not COCO mAP evaluation. Invalid model items are discarded with explicit warnings rather than repaired. No NMS is applied.

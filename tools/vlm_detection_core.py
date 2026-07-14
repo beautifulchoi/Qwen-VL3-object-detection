@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass
-from typing import Final, TypeAlias, TypeGuard
+from typing import Callable, Final, TypeAlias, TypeGuard
 
 try:
     from .vlm_detection_json import JsonArrayResult, load_json_array
@@ -18,7 +18,10 @@ PixelBox: TypeAlias = tuple[int, int, int, int]
 
 PROMPT_PATTERN: Final = re.compile(r"^\s*detect\s*\{\s*(?P<body>.*?)\s*\}\s*$", re.IGNORECASE)
 LABEL_PATTERN: Final = re.compile(r"\[\s*(?P<label>[^\[\]]+?)\s*\]")
-NO_OBJECT_PATTERN: Final = re.compile(r"\bno object belonging to the provided categories\b", re.IGNORECASE)
+NO_OBJECT_PATTERN: Final = re.compile(
+    r"\b(no object belonging to the provided categories|no same[- ]class|no same[- ]type|no matching object)\b",
+    re.IGNORECASE,
+)
 @dataclass(frozen=True, slots=True)
 class PromptParseError(Exception):
     line_number: int
@@ -112,7 +115,16 @@ def parse_raw_response(raw_response: str, requested_labels: tuple[str, ...]) -> 
         return ParsedResponse("empty", (), (), 0, None)
     parsed_json = load_json_array(raw_response)
     if isinstance(parsed_json, JsonArrayResult):
-        return _parse_items(parsed_json.items, requested_by_casefold, parsed_json.warnings)
+        return _parse_items(parsed_json.items, _requested_label_resolver(requested_by_casefold), parsed_json.warnings)
+    return ParsedResponse("parse_error", (), (), 0, parsed_json.message)
+
+
+def parse_reference_response(raw_response: str) -> ParsedResponse:
+    if _is_no_object_response(raw_response):
+        return ParsedResponse("empty", (), (), 0, None)
+    parsed_json = load_json_array(raw_response)
+    if isinstance(parsed_json, JsonArrayResult):
+        return _parse_items(parsed_json.items, _reference_label_resolver, parsed_json.warnings)
     return ParsedResponse("parse_error", (), (), 0, parsed_json.message)
 
 
@@ -128,7 +140,7 @@ def relative_to_pixel_box(bbox: BBox, width: int, height: int) -> PixelBox:
 
 def _parse_items(
     items: list[JsonValue],
-    requested_by_casefold: dict[str, str],
+    label_resolver: Callable[[str, int], LabelParseResult],
     initial_warnings: tuple[str, ...] = (),
 ) -> ParsedResponse:
     detections: list[Detection] = []
@@ -139,7 +151,7 @@ def _parse_items(
             case {"bbox_2d": [x_min, y_min, x_max, y_max], "label": str(label)}:
                 warning = _append_detection(
                     detections,
-                    requested_by_casefold,
+                    label_resolver,
                     label,
                     (x_min, y_min, x_max, y_max),
                     index,
@@ -161,14 +173,17 @@ def _is_no_object_response(raw_response: str) -> bool:
 
 def _append_detection(
     detections: list[Detection],
-    requested_by_casefold: dict[str, str],
+    label_resolver: Callable[[str, int], LabelParseResult],
     label: str,
     raw_bbox: tuple[JsonValue, JsonValue, JsonValue, JsonValue],
     index: int,
 ) -> str | None:
-    normalized_label = label.casefold()
-    if normalized_label not in requested_by_casefold:
-        return f"item {index}: label {label!r} was not requested"
+    label_result = label_resolver(label, index)
+    match label_result:
+        case LabelParseFailure(message=message):
+            return message
+        case LabelParseSuccess(value=value):
+            parsed_label = value
     bbox = _bbox_from_json(raw_bbox)
     match bbox:
         case BBoxParseFailure(message=message):
@@ -186,12 +201,42 @@ def _append_detection(
     )
     detections.append(
         Detection(
-            label=requested_by_casefold[normalized_label],
+            label=parsed_label,
             bbox_relative=clamped,
             original_bbox_relative=parsed_bbox,
         )
     )
     return None
+
+
+def _requested_label_resolver(requested_by_casefold: dict[str, str]) -> Callable[[str, int], LabelParseResult]:
+    def resolve(label: str, index: int) -> LabelParseResult:
+        normalized_label = label.casefold()
+        if normalized_label not in requested_by_casefold:
+            return LabelParseFailure(f"item {index}: label {label!r} was not requested")
+        return LabelParseSuccess(requested_by_casefold[normalized_label])
+
+    return resolve
+
+
+def _reference_label_resolver(label: str, index: int) -> LabelParseResult:
+    normalized_label = label.strip()
+    if normalized_label == "":
+        return LabelParseFailure(f"item {index}: label must not be empty")
+    return LabelParseSuccess(normalized_label)
+
+
+@dataclass(frozen=True, slots=True)
+class LabelParseSuccess:
+    value: str
+
+
+@dataclass(frozen=True, slots=True)
+class LabelParseFailure:
+    message: str
+
+
+LabelParseResult: TypeAlias = LabelParseSuccess | LabelParseFailure
 
 
 @dataclass(frozen=True, slots=True)
