@@ -1,5 +1,34 @@
 # Qwen3-VL
 
+## Object Detection Fork Notes
+
+This repository is based on the original Qwen3-VL project:
+
+- Original upstream repository: https://github.com/QwenLM/Qwen3-VL
+- Original Qwen3-VL cookbooks and references are preserved below.
+- This fork adds a reproducible offline object-detection and visual-grounding workflow on top of the upstream codebase.
+
+### What Changed In This Fork
+
+- Added a prompt-driven detection runner for prompts such as `detect {[person], [bicycle], [car]}`.
+- Added Qwen3-VL + vLLM offline inference scripts that request JSON `bbox_2d` grounding responses, parse them, validate boxes, and render predicted bounding boxes on source images.
+- Added support for Qwen/Qwen3-VL-4B-Instruct and Qwen/Qwen3-VL-2B-Instruct sample runs.
+- Added a two-image reference-bbox task: image 1 contains a drawn bounding box around a reference object, and image 2 is the target image where the model finds matching objects.
+- Added output validation, parser tests, sample COCO manifest metadata, rendered result artifacts, and run summaries.
+- Added lower GPU-memory execution support through `--gpu-memory-utilization`, which is passed directly to vLLM.
+- Added detailed implementation documentation with diagrams in `docs/implementation.html`.
+
+### Added Files To Start With
+
+- `README_DETECTION.md`: usage, environment notes, commands, verification, and limitations for the detection workflow.
+- `tools/run_vlm_detection.py`: prompt-driven object detection runner.
+- `tools/run_reference_bbox_detection.py`: two-image reference-bbox matching runner.
+- `tools/vlm_detection_*.py`: shared parsing, rendering, type, and output-validation helpers.
+- `tests/test_detection_core.py`: parser and coordinate-conversion tests.
+- `outputs/`, `outputs_2b_instruct/`, and `outputs_reference_bbox_2b/`: saved sample run outputs.
+
+The original Qwen3-VL README content and references continue below.
+
 
 <p align="center">
     <img src="https://qianwen-res.oss-accelerate.aliyuncs.com/Qwen3-VL/qwen3vllogo.png" width="400"/>
