@@ -1,0 +1,8 @@
+# Common traffic and human categories
+detect {[person], [bicycle], [car]}
+
+# Animals
+detect {[dog], [cat]}
+
+# Indoor objects
+detect {[chair], [dining table], [backpack]}

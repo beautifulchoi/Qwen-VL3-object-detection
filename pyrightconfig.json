@@ -1,0 +1,18 @@
+{
+  "include": [
+    "tools",
+    "tests"
+  ],
+  "extraPaths": ["."],
+  "reportAny": false,
+  "reportUnknownArgumentType": false,
+  "reportUnknownMemberType": false,
+  "reportUnknownParameterType": false,
+  "reportUnknownVariableType": false,
+  "reportMissingParameterType": false,
+  "reportUnusedCallResult": false,
+  "reportImplicitStringConcatenation": false,
+  "reportImplicitOverride": false,
+  "reportDeprecated": false,
+  "reportImplicitRelativeImport": false
+}

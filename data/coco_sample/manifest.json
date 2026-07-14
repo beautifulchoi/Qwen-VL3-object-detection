@@ -1,0 +1,88 @@
+{
+  "images": [
+    {
+      "file_name": "000000397133.jpg",
+      "source_url": "http://images.cocodataset.org/val2017/000000397133.jpg",
+      "coco_image_id": 397133,
+      "width": 640,
+      "height": 427
+    },
+    {
+      "file_name": "000000037777.jpg",
+      "source_url": "http://images.cocodataset.org/val2017/000000037777.jpg",
+      "coco_image_id": 37777,
+      "width": 352,
+      "height": 230
+    },
+    {
+      "file_name": "000000252219.jpg",
+      "source_url": "http://images.cocodataset.org/val2017/000000252219.jpg",
+      "coco_image_id": 252219,
+      "width": 640,
+      "height": 428
+    },
+    {
+      "file_name": "000000087038.jpg",
+      "source_url": "http://images.cocodataset.org/val2017/000000087038.jpg",
+      "coco_image_id": 87038,
+      "width": 640,
+      "height": 480
+    },
+    {
+      "file_name": "000000174482.jpg",
+      "source_url": "http://images.cocodataset.org/val2017/000000174482.jpg",
+      "coco_image_id": 174482,
+      "width": 640,
+      "height": 388
+    },
+    {
+      "file_name": "000000403385.jpg",
+      "source_url": "http://images.cocodataset.org/val2017/000000403385.jpg",
+      "coco_image_id": 403385,
+      "width": 640,
+      "height": 511
+    },
+    {
+      "file_name": "000000006040.jpg",
+      "source_url": "http://images.cocodataset.org/val2017/000000006040.jpg",
+      "coco_image_id": 6040,
+      "width": 640,
+      "height": 351
+    },
+    {
+      "file_name": "000000324158.jpg",
+      "source_url": "http://images.cocodataset.org/val2017/000000324158.jpg",
+      "coco_image_id": 324158,
+      "width": 500,
+      "height": 334
+    },
+    {
+      "file_name": "000000039769.jpg",
+      "source_url": "http://images.cocodataset.org/val2017/000000039769.jpg",
+      "coco_image_id": 39769,
+      "width": 640,
+      "height": 480
+    },
+    {
+      "file_name": "000000000139.jpg",
+      "source_url": "http://images.cocodataset.org/val2017/000000000139.jpg",
+      "coco_image_id": 139,
+      "width": 640,
+      "height": 426
+    },
+    {
+      "file_name": "000000000285.jpg",
+      "source_url": "http://images.cocodataset.org/val2017/000000000285.jpg",
+      "coco_image_id": 285,
+      "width": 586,
+      "height": 640
+    },
+    {
+      "file_name": "000000000632.jpg",
+      "source_url": "http://images.cocodataset.org/val2017/000000000632.jpg",
+      "coco_image_id": 632,
+      "width": 640,
+      "height": 483
+    }
+  ]
+}

@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Qwen3-VL Object Detection Implementation</title>
+  <style>
+    :root {
+      --bg: #f7f8f5;
+      --surface: #ffffff;
+      --surface-muted: #eef1ec;
+      --text: #17211b;
+      --muted: #5b665f;
+      --border: #cfd7d1;
+      --red: #c7352d;
+      --green: #177a55;
+      --blue: #245f9f;
+      --amber: #b56b12;
+      --code-bg: #18211c;
+      --code-text: #e7efe8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 16px/1.55 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      letter-spacing: 0;
+    }
+    main {
+      width: min(1120px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 44px 0 64px;
+    }
+    header {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 28px;
+      align-items: end;
+      padding-bottom: 28px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 {
+      margin: 0 0 12px;
+      font-size: clamp(30px, 4vw, 40px);
+      line-height: 1.08;
+      letter-spacing: 0;
+    }
+    h2 {
+      margin: 0 0 14px;
+      font-size: 24px;
+      line-height: 1.2;
+      letter-spacing: 0;
+    }
+    h3 {
+      margin: 0 0 8px;
+      font-size: 17px;
+      line-height: 1.25;
+      letter-spacing: 0;
+    }
+    p { margin: 0 0 12px; color: var(--muted); }
+    section { padding: 30px 0; border-bottom: 1px solid var(--border); }
+    code, pre {
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      letter-spacing: 0;
+    }
+    pre {
+      margin: 12px 0 0;
+      padding: 14px;
+      overflow-x: auto;
+      color: var(--code-text);
+      background: var(--code-bg);
+      border-radius: 8px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .card, figure {
+      margin: 0;
+      padding: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    .metric-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 16px;
+    }
+    .metric {
+      padding: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    .metric b {
+      display: block;
+      font-size: 22px;
+      line-height: 1.1;
+      color: var(--text);
+    }
+    .metric span {
+      display: block;
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .flow svg, .sequence svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .node { fill: #fff; stroke: #cfd7d1; stroke-width: 1.4; rx: 6; }
+    .node-muted { fill: #eef1ec; stroke: #cfd7d1; stroke-width: 1.4; rx: 6; }
+    .arrow { stroke: #5b665f; stroke-width: 1.8; fill: none; marker-end: url(#arrowhead); }
+    .label { fill: #17211b; font-size: 13px; font-weight: 650; }
+    .sublabel { fill: #5b665f; font-size: 11px; }
+    .red { stroke: var(--red); }
+    .green { stroke: var(--green); }
+    .blue { stroke: var(--blue); }
+    .amber { stroke: var(--amber); }
+    .artifact-list {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .artifact-list div {
+      padding: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      min-width: 0;
+    }
+    .artifact-list code {
+      display: block;
+      color: var(--text);
+      overflow-wrap: anywhere;
+      font-size: 13px;
+    }
+    img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+    figcaption {
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .callout {
+      padding: 14px 16px;
+      border-left: 4px solid var(--amber);
+      background: #fff8ea;
+      border-radius: 6px;
+      color: var(--text);
+    }
+    @media (max-width: 820px) {
+      header, .grid-2, .summary, .metric-grid, .artifact-list {
+        grid-template-columns: 1fr;
+      }
+      main { width: min(100% - 24px, 1120px); padding-top: 28px; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Qwen3-VL Object Detection Pipeline</h1>
+      <p>Implementation notes for the prompt-driven detector and the two-image reference-bbox detector built on official Qwen3-VL preprocessing plus vLLM offline inference.</p>
+    </div>
+    <div class="summary">
+      <div class="card">
+        <h3>Models Tested</h3>
+        <p>Qwen/Qwen3-VL-4B-Instruct and Qwen/Qwen3-VL-2B-Instruct.</p>
+      </div>
+      <div class="card">
+        <h3>Runtime</h3>
+        <p>vLLM 0.25.1, Torch 2.11.0+cu130, qwen-vl-utils 0.0.14.</p>
+      </div>
+    </div>
+  </header>
+
+  <section>
+    <h2>System Flow</h2>
+    <p>The implementation keeps model execution, response parsing, rendering, and validation as explicit stages so each output row can be traced back to one image/prompt job.</p>
+    <figure class="flow">
+      <svg viewBox="0 0 1020 300" role="img" aria-label="Detection pipeline flow diagram">
+        <defs>
+          <marker id="arrowhead" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+            <path d="M0,0 L10,4 L0,8 Z" fill="#5b665f"></path>
+          </marker>
+        </defs>
+        <rect class="node" x="20" y="44" width="150" height="74"></rect>
+        <text class="label" x="42" y="76">COCO images</text>
+        <text class="sublabel" x="42" y="96">12 local JPG files</text>
+        <rect class="node" x="20" y="180" width="150" height="74"></rect>
+        <text class="label" x="42" y="212">Prompt file</text>
+        <text class="sublabel" x="42" y="232">detect {[class]}</text>
+        <path class="arrow" d="M170 81 H248"></path>
+        <path class="arrow" d="M170 217 H248"></path>
+        <rect class="node-muted" x="248" y="108" width="160" height="88"></rect>
+        <text class="label" x="274" y="142">Job builder</text>
+        <text class="sublabel" x="274" y="162">image x prompt pairs</text>
+        <path class="arrow" d="M408 152 H482"></path>
+        <rect class="node" x="482" y="108" width="170" height="88"></rect>
+        <text class="label" x="510" y="142">Qwen processor</text>
+        <text class="sublabel" x="510" y="162">chat template + vision info</text>
+        <path class="arrow" d="M652 152 H728"></path>
+        <rect class="node" x="728" y="108" width="130" height="88"></rect>
+        <text class="label" x="760" y="142">vLLM</text>
+        <text class="sublabel" x="760" y="162">Qwen3-VL</text>
+        <path class="arrow" d="M858 152 H918"></path>
+        <rect class="node-muted" x="918" y="62" width="82" height="58"></rect>
+        <text class="label" x="936" y="96">JSONL</text>
+        <rect class="node-muted" x="918" y="136" width="82" height="58"></rect>
+        <text class="label" x="936" y="170">Boxes</text>
+        <rect class="node-muted" x="918" y="210" width="82" height="58"></rect>
+        <text class="label" x="936" y="244">Images</text>
+      </svg>
+      <figcaption>Prompt-driven mode creates one model request per image/prompt pair. The output directory stores raw responses, parsed predictions, rendered images, and a summary.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>Prompt-Driven Detector</h2>
+    <div class="grid-2">
+      <div>
+        <p>The text prompt parser accepts compact class sets such as <code>detect {[person], [bicycle], [car]}</code>. Duplicate labels are removed while preserving first occurrence. The model prompt asks Qwen3-VL to return only a JSON array with <code>bbox_2d</code> in 0-1000 relative coordinates.</p>
+        <pre><code>LD_LIBRARY_PATH=$PWD/.venv/lib/python3.10/site-packages/nvidia/cu13/lib:${LD_LIBRARY_PATH:-} \
+.venv/bin/python tools/run_vlm_detection.py \
+  --image-dir data/coco_sample/images \
+  --prompt-file test_prompts.txt \
+  --output-dir outputs_2b_instruct \
+  --model Qwen/Qwen3-VL-2B-Instruct \
+  --max-model-len 4096 \
+  --max-new-tokens 2048</code></pre>
+      </div>
+      <div class="card">
+        <h3>Response Handling</h3>
+        <p>Strict JSON arrays are parsed first. Markdown-fenced arrays are accepted. If a long array is truncated, complete objects before the cut are recovered and marked <code>partial</code>. 2B no-object sentences are treated as empty detections.</p>
+      </div>
+    </div>
+    <div class="metric-grid">
+      <div class="metric"><b>36</b><span>4B image/prompt jobs</span></div>
+      <div class="metric"><b>36</b><span>4B successful parses</span></div>
+      <div class="metric"><b>164</b><span>4B detections</span></div>
+      <div class="metric"><b>36</b><span>rendered images</span></div>
+    </div>
+    <div class="metric-grid">
+      <div class="metric"><b>36</b><span>2B image/prompt jobs</span></div>
+      <div class="metric"><b>36</b><span>2B successful parses</span></div>
+      <div class="metric"><b>407</b><span>2B detections</span></div>
+      <div class="metric"><b>0</b><span>2B failed parses</span></div>
+    </div>
+    <p>The final 2B parse-status mix was 9 strict JSON responses, 21 no-object empty responses, and 6 partially recovered truncated arrays. All 36 output rows were usable.</p>
+  </section>
+
+  <section>
+    <h2>Two-Image Reference-Bbox Detector</h2>
+    <p>This mode replaces text class names with a visual reference. The first image contains a red boxed object. The second image is the search image. Both are sent in one vLLM request with <code>limit_mm_per_prompt={"image": 2}</code>.</p>
+    <figure class="sequence">
+      <svg viewBox="0 0 1000 260" role="img" aria-label="Two image reference bbox workflow">
+        <defs>
+          <marker id="arrowhead2" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+            <path d="M0,0 L10,4 L0,8 Z" fill="#5b665f"></path>
+          </marker>
+        </defs>
+        <rect class="node" x="24" y="58" width="170" height="118"></rect>
+        <rect x="82" y="88" width="54" height="70" fill="none" stroke="#c7352d" stroke-width="5"></rect>
+        <text class="label" x="54" y="206">Image 1</text>
+        <text class="sublabel" x="54" y="226">boxed reference</text>
+        <path class="arrow" marker-end="url(#arrowhead2)" d="M194 118 H286"></path>
+        <rect class="node" x="286" y="58" width="170" height="118"></rect>
+        <circle cx="350" cy="116" r="28" fill="none" stroke="#245f9f" stroke-width="4"></circle>
+        <circle cx="398" cy="116" r="20" fill="none" stroke="#cfd7d1" stroke-width="4"></circle>
+        <text class="label" x="316" y="206">Image 2</text>
+        <text class="sublabel" x="316" y="226">search target</text>
+        <path class="arrow" marker-end="url(#arrowhead2)" d="M456 118 H548"></path>
+        <rect class="node-muted" x="548" y="70" width="160" height="96"></rect>
+        <text class="label" x="578" y="108">Qwen3-VL</text>
+        <text class="sublabel" x="578" y="128">match highlighted object</text>
+        <path class="arrow" marker-end="url(#arrowhead2)" d="M708 118 H798"></path>
+        <rect class="node" x="798" y="58" width="170" height="118"></rect>
+        <rect x="842" y="83" width="68" height="82" fill="none" stroke="#177a55" stroke-width="5"></rect>
+        <text class="label" x="826" y="206">Output</text>
+        <text class="sublabel" x="826" y="226">JSON + rendered box</text>
+      </svg>
+      <figcaption>The reference-bbox runner can use an already boxed image or draw the bbox from <code>--reference-box x1,y1,x2,y2</code> before sending it to the model.</figcaption>
+    </figure>
+    <pre><code>LD_LIBRARY_PATH=$PWD/.venv/lib/python3.10/site-packages/nvidia/cu13/lib:${LD_LIBRARY_PATH:-} \
+.venv/bin/python tools/run_reference_bbox_detection.py \
+  --reference-image data/coco_sample/images/000000397133.jpg \
+  --reference-box 387,71,501,347 \
+  --target-image data/coco_sample/images/000000397133.jpg \
+  --output-dir outputs_reference_bbox_2b \
+  --model Qwen/Qwen3-VL-2B-Instruct</code></pre>
+  </section>
+
+  <section>
+    <h2>Visual Evidence</h2>
+    <div class="grid-2">
+      <figure>
+        <img src="../outputs_reference_bbox_2b/images/000000397133__boxed_reference.jpg" alt="Reference image with red box around the selected person">
+        <figcaption>Reference image generated by the runner from <code>--reference-box</code>.</figcaption>
+      </figure>
+      <figure>
+        <img src="../outputs_reference_bbox_2b/images/000000397133__reference_match.jpg" alt="Target image with predicted reference object box">
+        <figcaption>Target output rendered from the model's JSON response.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>GPU Memory Controls</h2>
+    <p>vLLM reserves memory for model weights, CUDA graphs, activations, and KV cache. The 4B run loaded about 8.8 GiB of weights and vLLM reserved most of the GPU for KV cache. The 2B run loaded about 4.4 GiB of weights and reported 81.86 GiB available KV cache at default utilization.</p>
+    <div class="callout">Use <code>--gpu-memory-utilization</code> to reduce vLLM's per-instance memory reservation. Lower values reduce concurrency and can fail if set below the memory needed for weights, activations, CUDA graphs, and KV cache.</div>
+    <div class="metric-grid">
+      <div class="metric"><b>0.92</b><span>vLLM default utilization</span></div>
+      <div class="metric"><b>81.86 GiB</b><span>2B default KV cache</span></div>
+      <div class="metric"><b>0.55</b><span>tested lower setting</span></div>
+      <div class="metric"><b>46.72 GiB</b><span>2B lower KV cache</span></div>
+    </div>
+    <pre><code>.venv/bin/python tools/run_vlm_detection.py \
+  --image-dir data/coco_sample/images \
+  --prompt-file test_prompts.txt \
+  --output-dir outputs_2b_instruct_lowmem \
+  --model Qwen/Qwen3-VL-2B-Instruct \
+  --gpu-memory-utilization 0.55 \
+  --max-model-len 4096</code></pre>
+  </section>
+
+  <section>
+    <h2>Files Added</h2>
+    <div class="artifact-list">
+      <div><code>tools/run_vlm_detection.py</code><p>Prompt-driven detection runner.</p></div>
+      <div><code>tools/run_reference_bbox_detection.py</code><p>Two-image reference-bbox runner.</p></div>
+      <div><code>tools/vlm_detection_core.py</code><p>Prompt parsing and prediction parsing.</p></div>
+      <div><code>tools/vlm_detection_json.py</code><p>Strict, fenced, and truncated JSON-array handling.</p></div>
+      <div><code>tools/vlm_detection_outputs.py</code><p>Summary and output validation utilities.</p></div>
+      <div><code>tools/vlm_detection_render.py</code><p>Pillow box rendering.</p></div>
+    </div>
+  </section>
+</main>
+</body>
+</html>

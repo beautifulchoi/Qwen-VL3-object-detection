@@ -1,0 +1,26 @@
+{
+  "reference_image": "outputs_reference_bbox_2b/images/000000397133__boxed_reference.jpg",
+  "target_image": "data/coco_sample/images/000000397133.jpg",
+  "detections": [
+    {
+      "label": "reference_object",
+      "bbox_relative": [
+        607.0,
+        171.0,
+        784.0,
+        812.0
+      ],
+      "bbox_relative_original": [
+        607.0,
+        171.0,
+        784.0,
+        812.0
+      ]
+    }
+  ],
+  "rendered_image": "outputs_reference_bbox_2b/images/000000397133__reference_match.jpg",
+  "parse_status": "ok",
+  "warnings": [],
+  "parse_error": null,
+  "model": "Qwen/Qwen3-VL-2B-Instruct"
+}
