@@ -1,0 +1,26 @@
+[
+  {
+    "question": "What is the capital of France?",
+    "response": "The capital of France is Paris."
+  },
+  {
+    "question": "Who are you?",
+    "response": "Hello! I'm Qwen, the large-scale language model developed by Alibaba Cloud's Tongyi Lab. I can help you with a wide range of tasks, including answering questions, writing stories, creating emails, logical reasoning, programming, and more. Whether you need to brainstorm ideas, write a report, or just want to have a conversation, I'm here to assist! What would you like to know or do?"
+  },
+  {
+    "question": "Tell me about the details of transformer architecture and modern attention mechanism",
+    "response": "Certainly! Let's dive into the **transformer architecture** and the **modern attention mechanism**, which are foundational to modern deep learning models, especially in natural language processing (NLP) and computer vision.\n\n---\n\n### 🔧 1. **Transformer Architecture Overview**\n\nThe **Transformer** is a deep learning model introduced in 2017 by Vaswani et al. in the paper *\"Attention is All You Need\"*. It has revolutionized NLP by replacing traditional recurrent neural networks (RNNs) and convolutional neural networks (CNNs) with a more efficient and powerful architecture.\n\n#### Key Components of the Transformer:\n\n"
+  },
+  {
+    "question": "Describe the image in detail.",
+    "response": "The image depicts an office environment with a clean, modern design. The floor is covered with a patterned carpet in shades of gray and brown, and the walls are light-colored. In the background, there is a long, white partition wall with a gray panel on the lower half. The ceiling has recessed lighting and a large, white cylindrical object that appears to be part of the office's structural or decorative elements.\n\nThere are two office chairs in the foreground. The chair on the left is black with a high backrest, armrests, and a five-wheel base with casters. The chair on the right is gray with a",
+    "input_type": "image",
+    "input_path": "cookbooks/assets/spatial_understanding/office.jpg"
+  },
+  {
+    "question": "Describe the video in detail.",
+    "response": "The video begins with a man and a woman standing in the water, both wearing life jackets. The man is holding a rope, and the woman is holding a paddle. The man then starts to pull the woman on a wooden board, which is attached to the rope. The woman is standing on the board and is being pulled through the water. The man is holding the rope and pulling the woman forward. The woman is smiling and laughing as she is pulled through the water. The man is also smiling and laughing as he is pulling the woman. The water is choppy and the waves are crashing against the board. The woman is wearing a",
+    "input_type": "video",
+    "input_path": "qwen-vl-finetune/demo/videos/v_TpB_zMG3XBA.mp4"
+  }
+]
