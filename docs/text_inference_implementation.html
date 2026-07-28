@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Qwen3-VL Text-only Inference</title>
+  <style>
+    :root { --ink:#17211b; --muted:#58665d; --line:#cfd7d1; --paper:#f7f8f5; --card:#fff; --accent:#1b6c54; --code:#18211c; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--paper); color:var(--ink); font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif; }
+    main { width:min(980px,calc(100% - 32px)); margin:auto; padding:44px 0 64px; }
+    header, section { border-bottom:1px solid var(--line); padding:0 0 28px; margin-bottom:28px; }
+    h1 { margin:0 0 10px; font-size:clamp(30px,5vw,44px); line-height:1.08; }
+    h2 { margin:0 0 12px; font-size:24px; }
+    p, li { color:var(--muted); }
+    figure, .note { margin:16px 0 0; padding:16px; border:1px solid var(--line); border-radius:10px; background:var(--card); }
+    figcaption { margin-top:10px; color:var(--muted); font-size:14px; }
+    svg { display:block; width:100%; height:auto; }
+    pre { overflow:auto; margin:12px 0 0; padding:14px; border-radius:8px; color:#e7efe8; background:var(--code); font:13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace; }
+    code { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; }
+    .node { fill:#fff; stroke:#cfd7d1; stroke-width:1.4; rx:7; }
+    .branch { fill:#edf6f1; stroke:#1b6c54; stroke-width:1.4; rx:7; }
+    .arrow { fill:none; stroke:#58665d; stroke-width:1.8; marker-end:url(#arrow); }
+    .label { fill:#17211b; font-size:14px; font-weight:700; }
+    .small { fill:#58665d; font-size:11px; }
+    @media (max-width:700px) { main { width:min(100% - 24px,980px); padding-top:28px; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Qwen3-VL text-only inference</h1>
+    <p>A minimal local batch procedure for <code>Qwen/Qwen3-VL-2B-Instruct</code>. It uses Transformers only: no vLLM, images, videos, or vision/video helper utilities participate in this path.</p>
+  </header>
+
+  <section>
+    <h2>Procedure</h2>
+    <figure>
+      <svg viewBox="0 0 920 425" role="img" aria-label="Text inference and GPU memory experiment flow">
+        <defs><marker id="arrow" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><path d="M0,0 L9,3.5 L0,7 Z" fill="#58665d"/></marker></defs>
+        <rect class="node" x="20" y="60" width="145" height="74"/><text class="label" x="42" y="91">questions.txt</text><text class="small" x="42" y="111">skip blanks/comments</text>
+        <rect class="node" x="213" y="60" width="150" height="74"/><text class="label" x="236" y="91">load model once</text><text class="small" x="236" y="111">Transformers + auto map</text>
+        <rect class="node" x="411" y="60" width="160" height="74"/><text class="label" x="429" y="91">per question</text><text class="small" x="429" y="111">text message + template</text>
+        <rect class="node" x="619" y="60" width="130" height="74"/><text class="label" x="641" y="91">generate</text><text class="small" x="641" y="111">trim + decode</text>
+        <rect class="node" x="777" y="60" width="122" height="74"/><text class="label" x="792" y="91">JSON array</text><text class="small" x="792" y="111">question/response</text>
+        <path class="arrow" d="M165 97H213"/><path class="arrow" d="M363 97H411"/><path class="arrow" d="M571 97H619"/><path class="arrow" d="M749 97H777"/>
+        <path class="arrow" d="M288 134V236H210"/>
+        <rect class="branch" x="20" y="210" width="190" height="74"/><text class="label" x="42" y="241">GPU experiment</text><text class="small" x="42" y="261">budgets: 8, 6, 4, 3, 2 GiB</text>
+        <rect class="branch" x="258" y="210" width="190" height="74"/><text class="label" x="278" y="241">one trial / budget</text><text class="small" x="278" y="261">max_memory + CPU offload</text>
+        <rect class="branch" x="496" y="210" width="184" height="74"/><text class="label" x="516" y="241">one text generation</text><text class="small" x="516" y="261">allocated/reserved peaks</text>
+        <rect class="branch" x="728" y="210" width="171" height="74"/><text class="label" x="747" y="241">results JSON</text><text class="small" x="747" y="261">success, OOM, runtime error</text>
+        <path class="arrow" d="M210 247H258"/><path class="arrow" d="M448 247H496"/><path class="arrow" d="M680 247H728"/>
+        <text class="small" x="20" y="344">The experiment reloads the checkpoint for every budget, releases model objects and CUDA caches between trials, and continues after CUDA OOM or expected runtime failures.</text>
+      </svg>
+      <figcaption><code>tools/infer.py</code> owns the top path. <code>tools/gpu_memory_experiment.py</code> is a separate calibration branch and writes no result until invoked.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <h2>Run the batch</h2>
+    <p>The host interpreter is Python 3.9.5; use the repository’s Python 3.10 virtual environment. Add one question per line to <code>tools/questions.txt</code>, then run:</p>
+    <pre><code>.venv/bin/python tools/infer.py
+cat tools/inference_results.json
+
+.venv/bin/python -m unittest tests/test_infer.py</code></pre>
+    <p>The model is loaded once per process. For each question, the processor receives a single <code>user</code> message containing only <code>{"type": "text", "text": ...}</code>; it applies the chat template, tokenizes, generates, strips the prompt tokens, and decodes the completion. The output preserves question order as an array of <code>{"question", "response"}</code> records.</p>
+  </section>
+
+  <section>
+    <h2>Measure a per-GPU budget</h2>
+    <pre><code>.venv/bin/python tools/gpu_memory_experiment.py \
+  --gpu-budgets 8,6,4,3,2 \
+  --output gpu_memory_results.json</code></pre>
+    <p>Each trial loads the 2B Instruct checkpoint with <code>device_map="auto"</code>, an identical GiB cap for every visible GPU, and a CPU budget that lets Accelerate place overflow model weights on CPU. It performs one small text-only generation and records GPU name, total memory, allocated/reserved memory before and after, peak allocated/reserved memory, and either success or the captured CUDA OOM/runtime failure. A failed budget does not stop later trials.</p>
+    <div class="note">This is a Transformers experiment, not a vLLM configuration. The existing vLLM detection runners remain separate because they deliberately handle multimodal image workflows.</div>
+  </section>
+</main>
+</body>
+</html>
