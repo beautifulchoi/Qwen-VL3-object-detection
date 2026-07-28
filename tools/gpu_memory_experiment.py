@@ -121,7 +121,7 @@ def new_trial_result(budget_gib: int, cpu_memory_gib: int) -> TrialResult:
     }
 
 
-def record_failure(result: TrialResult, stage: FailureStage, error: OSError | RuntimeError | ValueError) -> None:
+def record_failure(result: TrialResult, stage: FailureStage, error: ImportError | OSError | RuntimeError | ValueError) -> None:
     if result["status"] != "success":
         return
     result["status"] = "cuda_oom" if isinstance(error, torch.OutOfMemoryError) else "runtime_failure"
@@ -183,7 +183,7 @@ def run_trial(
                         low_cpu_mem_usage=True,
                     )
                     processor = AutoProcessor.from_pretrained(MODEL_NAME)
-                except (OSError, RuntimeError, ValueError) as error:
+                except (ImportError, OSError, RuntimeError, ValueError) as error:
                     record_failure(result, "model_load", error)
                 else:
                     try:
@@ -218,7 +218,7 @@ def main() -> int:
     for budget_gib in args.gpu_budgets:
         try:
             results.append(run_trial(budget_gib, args.cpu_memory_gib, args.max_new_tokens))
-        except (OSError, RuntimeError, ValueError) as error:
+        except (ImportError, OSError, RuntimeError, ValueError) as error:
             result = new_trial_result(budget_gib, args.cpu_memory_gib)
             record_failure(result, "outer_loop", error)
             results.append(result)

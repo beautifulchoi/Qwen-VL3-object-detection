@@ -49,6 +49,25 @@ def fake_transformers_module() -> types.ModuleType:
 
 
 class GpuMemoryExperimentTests(unittest.TestCase):
+    def test_run_trial_records_missing_transformers_as_model_load_failure(self) -> None:
+        with patch.dict(sys.modules, {"transformers": None}):
+            with patch.object(experiment, "clear_cuda"), patch.object(
+                experiment, "gpu_metadata", return_value=GPU
+            ), patch.object(experiment, "memory_snapshot", return_value=MEMORY), patch.object(
+                experiment, "peak_memory_snapshot", return_value=MEMORY
+            ), patch.object(torch.cuda, "device_count", return_value=1), patch.object(
+                torch.cuda, "reset_peak_memory_stats"
+            ):
+                result = experiment.run_trial(8, 64, 4)
+
+        self.assertEqual(result["status"], "runtime_failure")
+        self.assertEqual(result["failure_stage"], "model_load")
+        self.assertEqual(result["failure_type"], "ModuleNotFoundError")
+        failure_message = result["failure_message"]
+        if failure_message is None:
+            self.fail("expected the missing-module message")
+        self.assertIn("transformers", failure_message)
+
     def test_run_trial_records_post_generation_measurement_runtime_failure(self) -> None:
         with patch.dict(sys.modules, {"transformers": fake_transformers_module()}):
             with patch.object(experiment, "clear_cuda"), patch.object(
@@ -93,7 +112,7 @@ class GpuMemoryExperimentTests(unittest.TestCase):
             ), patch.object(
                 experiment,
                 "run_trial",
-                side_effect=[RuntimeError("trial escaped"), successful_trial],
+                side_effect=[ImportError("transformers unavailable"), successful_trial],
             ):
                 exit_code = experiment.main()
 
@@ -103,7 +122,8 @@ class GpuMemoryExperimentTests(unittest.TestCase):
         self.assertEqual([result["budget_gib"] for result in results], [8, 6])
         self.assertEqual(results[0]["status"], "runtime_failure")
         self.assertEqual(results[0]["failure_stage"], "outer_loop")
-        self.assertEqual(results[0]["failure_message"], "trial escaped")
+        self.assertEqual(results[0]["failure_type"], "ImportError")
+        self.assertEqual(results[0]["failure_message"], "transformers unavailable")
         self.assertEqual(results[1], successful_trial)
 
 
