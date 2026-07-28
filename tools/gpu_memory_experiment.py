@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-# pyright: reportAttributeAccessIssue=false
 from __future__ import annotations
 
 import argparse
 import gc
 import json
 from pathlib import Path
-from typing import TypedDict
+from typing import Final, Literal, TypedDict
 
 import torch
 
 
-MODEL_NAME = "Qwen/Qwen3-VL-2B-Instruct"
-DEFAULT_BUDGETS = (8, 6, 4, 3, 2)
+MODEL_NAME: Final = "Qwen/Qwen3-VL-2B-Instruct"
+DEFAULT_BUDGETS: Final = (8, 6, 4, 3, 2)
+FailureStage = Literal["setup", "model_load", "generation", "measurement", "cleanup", "outer_loop"]
 
 
 class GpuMemory(TypedDict):
@@ -30,12 +30,13 @@ class TrialResult(TypedDict):
     budget_gib: int
     cpu_memory_gib: int
     model: str
-    status: str
+    status: Literal["success", "cuda_oom", "runtime_failure"]
     gpu_max_memory: dict[str, str]
     gpus: list[GpuMetadata]
     memory_before: list[GpuMemory]
     memory_after: list[GpuMemory]
     memory_peak: list[GpuMemory]
+    failure_stage: FailureStage | None
     failure_type: str | None
     failure_message: str | None
 
@@ -103,68 +104,104 @@ def clear_cuda() -> None:
     torch.cuda.ipc_collect()
 
 
+def new_trial_result(budget_gib: int, cpu_memory_gib: int) -> TrialResult:
+    return {
+        "budget_gib": budget_gib,
+        "cpu_memory_gib": cpu_memory_gib,
+        "model": MODEL_NAME,
+        "status": "success",
+        "gpu_max_memory": {},
+        "gpus": [],
+        "memory_before": [],
+        "memory_after": [],
+        "memory_peak": [],
+        "failure_stage": None,
+        "failure_type": None,
+        "failure_message": None,
+    }
+
+
+def record_failure(result: TrialResult, stage: FailureStage, error: OSError | RuntimeError | ValueError) -> None:
+    if result["status"] != "success":
+        return
+    result["status"] = "cuda_oom" if isinstance(error, torch.OutOfMemoryError) else "runtime_failure"
+    result["failure_stage"] = stage
+    result["failure_type"] = type(error).__name__
+    result["failure_message"] = str(error)
+
+
+def record_final_measurements(result: TrialResult) -> None:
+    try:
+        result["memory_after"] = memory_snapshot()
+        result["memory_peak"] = peak_memory_snapshot()
+    except (OSError, RuntimeError, ValueError) as error:
+        record_failure(result, "measurement", error)
+
+
+def clean_up(result: TrialResult) -> None:
+    try:
+        clear_cuda()
+    except (OSError, RuntimeError, ValueError) as error:
+        record_failure(result, "cleanup", error)
+
+
 def run_trial(
     budget_gib: int,
     cpu_memory_gib: int,
     max_new_tokens: int,
 ) -> TrialResult:
-    clear_cuda()
-    gpu_max_memory = {str(index): f"{budget_gib}GiB" for index in range(torch.cuda.device_count())}
-    max_memory: dict[int | str, str] = {index: f"{budget_gib}GiB" for index in range(torch.cuda.device_count())}
-    max_memory["cpu"] = f"{cpu_memory_gib}GiB"
-    before = memory_snapshot()
-    for index in range(torch.cuda.device_count()):
-        torch.cuda.reset_peak_memory_stats(index)
-
-    result: TrialResult = {
-        "budget_gib": budget_gib,
-        "cpu_memory_gib": cpu_memory_gib,
-        "model": MODEL_NAME,
-        "status": "success",
-        "gpu_max_memory": gpu_max_memory,
-        "gpus": gpu_metadata(),
-        "memory_before": before,
-        "memory_after": before,
-        "memory_peak": before,
-        "failure_type": None,
-        "failure_message": None,
-    }
+    result = new_trial_result(budget_gib, cpu_memory_gib)
     model = None
     processor = None
     try:
-        from transformers import AutoProcessor, Qwen3VLForConditionalGeneration
+        try:
+            clear_cuda()
+            device_count = torch.cuda.device_count()
+            result["gpu_max_memory"] = {str(index): f"{budget_gib}GiB" for index in range(device_count)}
+            max_memory: dict[int | str, str] = {index: f"{budget_gib}GiB" for index in range(device_count)}
+            max_memory["cpu"] = f"{cpu_memory_gib}GiB"
+        except (OSError, RuntimeError, ValueError) as error:
+            record_failure(result, "setup", error)
+        else:
+            try:
+                result["gpus"] = gpu_metadata()
+                result["memory_before"] = memory_snapshot()
+                for index in range(device_count):
+                    torch.cuda.reset_peak_memory_stats(index)
+            except (OSError, RuntimeError, ValueError) as error:
+                record_failure(result, "measurement", error)
+            else:
+                try:
+                    from transformers import AutoProcessor, Qwen3VLForConditionalGeneration
 
-        model = Qwen3VLForConditionalGeneration.from_pretrained(
-            MODEL_NAME,
-            torch_dtype="auto",
-            device_map="auto",
-            max_memory=max_memory,
-            offload_state_dict=True,
-            low_cpu_mem_usage=True,
-        )
-        processor = AutoProcessor.from_pretrained(MODEL_NAME)
-        messages = [{"role": "user", "content": [{"type": "text", "text": "Reply with the word ready."}]}]
-        inputs = processor.apply_chat_template(
-            messages,
-            tokenize=True,
-            add_generation_prompt=True,
-            return_dict=True,
-            return_tensors="pt",
-        ).to(model.device)
-        model.generate(**inputs, max_new_tokens=max_new_tokens)
-    except torch.OutOfMemoryError as error:
-        result["status"] = "cuda_oom"
-        result["failure_type"] = type(error).__name__
-        result["failure_message"] = str(error)
-    except (OSError, RuntimeError, ValueError) as error:
-        result["status"] = "runtime_failure"
-        result["failure_type"] = type(error).__name__
-        result["failure_message"] = str(error)
+                    model = Qwen3VLForConditionalGeneration.from_pretrained(
+                        MODEL_NAME,
+                        torch_dtype="auto",
+                        device_map="auto",
+                        max_memory=max_memory,
+                        offload_state_dict=True,
+                        low_cpu_mem_usage=True,
+                    )
+                    processor = AutoProcessor.from_pretrained(MODEL_NAME)
+                except (OSError, RuntimeError, ValueError) as error:
+                    record_failure(result, "model_load", error)
+                else:
+                    try:
+                        messages = [{"role": "user", "content": [{"type": "text", "text": "Reply with the word ready."}]}]
+                        inputs = processor.apply_chat_template(
+                            messages,
+                            tokenize=True,
+                            add_generation_prompt=True,
+                            return_dict=True,
+                            return_tensors="pt",
+                        ).to(model.device)
+                        getattr(model, "generate")(**inputs, max_new_tokens=max_new_tokens)
+                    except (OSError, RuntimeError, ValueError) as error:
+                        record_failure(result, "generation", error)
     finally:
-        result["memory_after"] = memory_snapshot()
-        result["memory_peak"] = peak_memory_snapshot()
         del model, processor
-        clear_cuda()
+        record_final_measurements(result)
+        clean_up(result)
     return result
 
 
@@ -177,10 +214,14 @@ def main() -> int:
     args = parse_args()
     if not torch.cuda.is_available():
         raise SystemExit("CUDA is required for this experiment")
-    results = [
-        run_trial(budget_gib, args.cpu_memory_gib, args.max_new_tokens)
-        for budget_gib in args.gpu_budgets
-    ]
+    results: list[TrialResult] = []
+    for budget_gib in args.gpu_budgets:
+        try:
+            results.append(run_trial(budget_gib, args.cpu_memory_gib, args.max_new_tokens))
+        except (OSError, RuntimeError, ValueError) as error:
+            result = new_trial_result(budget_gib, args.cpu_memory_gib)
+            record_failure(result, "outer_loop", error)
+            results.append(result)
     write_results(args.output, results)
     return 0
 
