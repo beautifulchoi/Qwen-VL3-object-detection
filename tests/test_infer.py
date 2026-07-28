@@ -2,10 +2,16 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from typing import final
+from typing import final, no_type_check
 from unittest.mock import patch
 
-from tools.infer import DEFAULT_OUTPUT_PATH, build_text_message, load_questions, run_inference
+from tools.infer import (
+    DEFAULT_OUTPUT_PATH,
+    TransformersTextGenerator,
+    build_text_message,
+    load_questions,
+    run_inference,
+)
 
 
 @final
@@ -17,6 +23,55 @@ class SequentialGenerator:
     def generate(self, messages: list[dict[str, object]]) -> str:
         self.messages.append(messages)
         return self.responses[len(self.messages) - 1]
+
+
+@final
+class FakeBatch:
+    def __init__(self) -> None:
+        self.input_ids = [[10, 11]]
+        self.device: str | None = None
+
+    def to(self, device: str) -> "FakeBatch":
+        self.device = device
+        return self
+
+    def keys(self) -> tuple[str]:
+        return ("input_ids",)
+
+    def __getitem__(self, key: str) -> list[list[int]]:
+        return self.input_ids
+
+
+@final
+class FakeProcessor:
+    def __init__(self, batch: FakeBatch) -> None:
+        self.batch = batch
+        self.messages: list[dict[str, object]] = []
+        self.template_kwargs: dict[str, bool | str] = {}
+        self.decoded_token_ids: list[list[int]] = []
+        self.decode_kwargs: dict[str, bool] = {}
+
+    def apply_chat_template(self, messages: list[dict[str, object]], **kwargs: bool | str) -> FakeBatch:
+        self.messages = messages
+        self.template_kwargs = kwargs
+        return self.batch
+
+    def batch_decode(self, token_ids: list[list[int]], **kwargs: bool) -> list[str]:
+        self.decoded_token_ids = token_ids
+        self.decode_kwargs = kwargs
+        return ["decoded response"]
+
+
+@final
+class FakeModel:
+    device = "fake-device"
+
+    def __init__(self) -> None:
+        self.generate_kwargs: dict[str, int | list[list[int]]] = {}
+
+    def generate(self, **kwargs: int | list[list[int]]) -> list[list[int]]:
+        self.generate_kwargs = kwargs
+        return [[10, 11, 20, 21]]
 
 
 class InferTests(unittest.TestCase):
@@ -61,6 +116,34 @@ class InferTests(unittest.TestCase):
         content_types = [item["type"] for item in message[0]["content"]]
         self.assertNotIn("image", content_types)
         self.assertNotIn("video", content_types)
+
+    @no_type_check
+    def test_transformers_generator_uses_text_template_and_decodes_new_tokens(self) -> None:
+        batch = FakeBatch()
+        processor = FakeProcessor(batch)
+        model = FakeModel()
+        message = build_text_message("Say hello")
+
+        response = TransformersTextGenerator(model, processor).generate(message)
+
+        self.assertEqual(response, "decoded response")
+        self.assertEqual(processor.messages, message)
+        self.assertEqual(
+            processor.template_kwargs,
+            {
+                "tokenize": True,
+                "add_generation_prompt": True,
+                "return_dict": True,
+                "return_tensors": "pt",
+            },
+        )
+        self.assertEqual(batch.device, model.device)
+        self.assertEqual(model.generate_kwargs, {"input_ids": [[10, 11]], "max_new_tokens": 128})
+        self.assertEqual(processor.decoded_token_ids, [[20, 21]])
+        self.assertEqual(
+            processor.decode_kwargs,
+            {"skip_special_tokens": True, "clean_up_tokenization_spaces": False},
+        )
 
     def test_run_inference_generates_one_ordered_response_per_question(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
