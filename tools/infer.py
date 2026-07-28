@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
 MODEL_NAME = "Qwen/Qwen3-VL-2B-Instruct"
 DEFAULT_QUESTIONS_PATH = Path(__file__).resolve().with_name("questions.txt")
-DEFAULT_OUTPUT_PATH = Path(__file__).resolve().with_name("responses.json")
+DEFAULT_OUTPUT_PATH = Path(__file__).resolve().with_name("inference_results.json")
 
 
 class TextContent(TypedDict):
