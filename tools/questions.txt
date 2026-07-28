@@ -1,0 +1,2 @@
+# Add one plain-text question per line.
+What is the capital of France?
