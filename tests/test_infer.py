@@ -19,7 +19,10 @@ class SequentialGenerator:
 
 class InferTests(unittest.TestCase):
     def test_default_output_path_uses_approved_filename(self) -> None:
-        self.assertEqual(DEFAULT_OUTPUT_PATH.name, "inference_results.json")
+        self.assertEqual(
+            DEFAULT_OUTPUT_PATH,
+            Path(__file__).resolve().parents[1] / "tools" / "inference_results.json",
+        )
 
     def test_load_questions_skips_blank_lines_and_comments_in_order(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
