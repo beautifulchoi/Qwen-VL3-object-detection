@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from tools.infer import build_text_message, load_questions, run_inference
+from tools.infer import DEFAULT_OUTPUT_PATH, build_text_message, load_questions, run_inference
 
 
 class SequentialGenerator:
@@ -18,6 +18,9 @@ class SequentialGenerator:
 
 
 class InferTests(unittest.TestCase):
+    def test_default_output_path_uses_approved_filename(self) -> None:
+        self.assertEqual(DEFAULT_OUTPUT_PATH.name, "inference_results.json")
+
     def test_load_questions_skips_blank_lines_and_comments_in_order(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
             question_path = Path(temporary_directory) / "questions.txt"
