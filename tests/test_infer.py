@@ -2,11 +2,13 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from typing import final
 from unittest.mock import patch
 
 from tools.infer import DEFAULT_OUTPUT_PATH, build_text_message, load_questions, run_inference
 
 
+@final
 class SequentialGenerator:
     def __init__(self, responses: list[str]) -> None:
         self.responses = responses

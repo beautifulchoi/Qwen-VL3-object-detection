@@ -15,7 +15,7 @@ Use the repository virtual environment, not the host `python`: the host is Pytho
 ```bash
 .venv/bin/python -m unittest tests/test_infer.py
 .venv/bin/python tools/infer.py
-.venv/bin/python tools/gpu_memory_experiment.py --gpu-budgets 8,6,4,3,2 --output gpu_memory_results.json
+CUDA_VISIBLE_DEVICES=0 .venv/bin/python tools/gpu_memory_experiment.py --gpu-budgets 8,6,4,3,2,1 --output docs/gpu_memory_results.json
 ```
 
-Do not commit model caches or generated inference/experiment JSON. Preserve unrelated working-tree changes, especially the user-owned deleted `GOAL.md` and `.omo/` files.
+Do not commit model caches or generated inference JSON. The requested calibration log at `docs/gpu_memory_results.json` is the explicit experiment artifact exception. Preserve unrelated working-tree changes, especially the user-owned deleted `GOAL.md` and `.omo/` files.

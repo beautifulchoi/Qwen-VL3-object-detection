@@ -1,0 +1,224 @@
+[
+  {
+    "budget_gib": 8,
+    "cpu_memory_gib": 64,
+    "model": "Qwen/Qwen3-VL-2B-Instruct",
+    "status": "success",
+    "gpu_max_memory": {
+      "0": "8GiB"
+    },
+    "gpus": [
+      {
+        "index": 0,
+        "name": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+        "total_memory_bytes": 101974081536
+      }
+    ],
+    "memory_before": [
+      {
+        "allocated_bytes": 0,
+        "reserved_bytes": 0
+      }
+    ],
+    "memory_after": [
+      {
+        "allocated_bytes": 8521216,
+        "reserved_bytes": 4284481536
+      }
+    ],
+    "memory_peak": [
+      {
+        "allocated_bytes": 4274013696,
+        "reserved_bytes": 4284481536
+      }
+    ],
+    "failure_stage": null,
+    "failure_type": null,
+    "failure_message": null
+  },
+  {
+    "budget_gib": 6,
+    "cpu_memory_gib": 64,
+    "model": "Qwen/Qwen3-VL-2B-Instruct",
+    "status": "success",
+    "gpu_max_memory": {
+      "0": "6GiB"
+    },
+    "gpus": [
+      {
+        "index": 0,
+        "name": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+        "total_memory_bytes": 101974081536
+      }
+    ],
+    "memory_before": [
+      {
+        "allocated_bytes": 8519680,
+        "reserved_bytes": 20971520
+      }
+    ],
+    "memory_after": [
+      {
+        "allocated_bytes": 8521216,
+        "reserved_bytes": 4294967296
+      }
+    ],
+    "memory_peak": [
+      {
+        "allocated_bytes": 4274764288,
+        "reserved_bytes": 4294967296
+      }
+    ],
+    "failure_stage": null,
+    "failure_type": null,
+    "failure_message": null
+  },
+  {
+    "budget_gib": 4,
+    "cpu_memory_gib": 64,
+    "model": "Qwen/Qwen3-VL-2B-Instruct",
+    "status": "success",
+    "gpu_max_memory": {
+      "0": "4GiB"
+    },
+    "gpus": [
+      {
+        "index": 0,
+        "name": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+        "total_memory_bytes": 101974081536
+      }
+    ],
+    "memory_before": [
+      {
+        "allocated_bytes": 8519680,
+        "reserved_bytes": 20971520
+      }
+    ],
+    "memory_after": [
+      {
+        "allocated_bytes": 8521216,
+        "reserved_bytes": 4294967296
+      }
+    ],
+    "memory_peak": [
+      {
+        "allocated_bytes": 4274764288,
+        "reserved_bytes": 4294967296
+      }
+    ],
+    "failure_stage": null,
+    "failure_type": null,
+    "failure_message": null
+  },
+  {
+    "budget_gib": 3,
+    "cpu_memory_gib": 64,
+    "model": "Qwen/Qwen3-VL-2B-Instruct",
+    "status": "success",
+    "gpu_max_memory": {
+      "0": "3GiB"
+    },
+    "gpus": [
+      {
+        "index": 0,
+        "name": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+        "total_memory_bytes": 101974081536
+      }
+    ],
+    "memory_before": [
+      {
+        "allocated_bytes": 8519680,
+        "reserved_bytes": 20971520
+      }
+    ],
+    "memory_after": [
+      {
+        "allocated_bytes": 3055527424,
+        "reserved_bytes": 3084910592
+      }
+    ],
+    "memory_peak": [
+      {
+        "allocated_bytes": 3084285440,
+        "reserved_bytes": 3107979264
+      }
+    ],
+    "failure_stage": null,
+    "failure_type": null,
+    "failure_message": null
+  },
+  {
+    "budget_gib": 2,
+    "cpu_memory_gib": 64,
+    "model": "Qwen/Qwen3-VL-2B-Instruct",
+    "status": "success",
+    "gpu_max_memory": {
+      "0": "2GiB"
+    },
+    "gpus": [
+      {
+        "index": 0,
+        "name": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+        "total_memory_bytes": 101974081536
+      }
+    ],
+    "memory_before": [
+      {
+        "allocated_bytes": 8519680,
+        "reserved_bytes": 20971520
+      }
+    ],
+    "memory_after": [
+      {
+        "allocated_bytes": 2048802304,
+        "reserved_bytes": 2078277632
+      }
+    ],
+    "memory_peak": [
+      {
+        "allocated_bytes": 2077560320,
+        "reserved_bytes": 2101346304
+      }
+    ],
+    "failure_stage": null,
+    "failure_type": null,
+    "failure_message": null
+  },
+  {
+    "budget_gib": 1,
+    "cpu_memory_gib": 64,
+    "model": "Qwen/Qwen3-VL-2B-Instruct",
+    "status": "success",
+    "gpu_max_memory": {
+      "0": "1GiB"
+    },
+    "gpus": [
+      {
+        "index": 0,
+        "name": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+        "total_memory_bytes": 101974081536
+      }
+    ],
+    "memory_before": [
+      {
+        "allocated_bytes": 8519680,
+        "reserved_bytes": 20971520
+      }
+    ],
+    "memory_after": [
+      {
+        "allocated_bytes": 445185536,
+        "reserved_bytes": 1077936128
+      }
+    ],
+    "memory_peak": [
+      {
+        "allocated_bytes": 1071898112,
+        "reserved_bytes": 1077936128
+      }
+    ],
+    "failure_stage": null,
+    "failure_type": null,
+    "failure_message": null
+  }
+]

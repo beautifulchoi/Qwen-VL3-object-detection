@@ -14,6 +14,10 @@
     h2 { margin:0 0 12px; font-size:24px; }
     p, li { color:var(--muted); }
     figure, .note { margin:16px 0 0; padding:16px; border:1px solid var(--line); border-radius:10px; background:var(--card); }
+    table { width:100%; margin-top:16px; border-collapse:collapse; background:var(--card); }
+    th, td { padding:9px 10px; border:1px solid var(--line); text-align:left; }
+    th { background:#edf6f1; }
+    caption { margin-bottom:8px; color:var(--muted); text-align:left; font-weight:700; }
     figcaption { margin-top:10px; color:var(--muted); font-size:14px; }
     svg { display:block; width:100%; height:auto; }
     pre { overflow:auto; margin:12px 0 0; padding:14px; border-radius:8px; color:#e7efe8; background:var(--code); font:13px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace; }
@@ -68,10 +72,23 @@ cat tools/inference_results.json
 
   <section>
     <h2>Measure a per-GPU budget</h2>
-    <pre><code>.venv/bin/python tools/gpu_memory_experiment.py \
-  --gpu-budgets 8,6,4,3,2 \
-  --output gpu_memory_results.json</code></pre>
+    <pre><code>CUDA_VISIBLE_DEVICES=0 .venv/bin/python tools/gpu_memory_experiment.py \
+  --gpu-budgets 8,6,4,3,2,1 \
+  --output docs/gpu_memory_results.json</code></pre>
     <p>Each trial loads the 2B Instruct checkpoint with <code>device_map="auto"</code>, an identical GiB cap for every visible GPU, and a CPU budget that lets Accelerate place overflow model weights on CPU. It performs one small text-only generation and records GPU name, total memory, allocated/reserved memory before and after, peak allocated/reserved memory, and either success or the captured CUDA OOM/runtime failure. A failed budget does not stop later trials.</p>
+    <table>
+      <caption>Observed one-GPU results on 2026-07-28 (<code>CUDA_VISIBLE_DEVICES=0</code>)</caption>
+      <thead><tr><th>Per-GPU cap</th><th>Result</th><th>Peak allocated</th><th>Peak reserved</th></tr></thead>
+      <tbody>
+        <tr><td>8 GiB</td><td>success</td><td>3.980 GiB</td><td>3.990 GiB</td></tr>
+        <tr><td>6 GiB</td><td>success</td><td>3.981 GiB</td><td>4.000 GiB</td></tr>
+        <tr><td>4 GiB</td><td>success</td><td>3.981 GiB</td><td>4.000 GiB</td></tr>
+        <tr><td>3 GiB</td><td>success</td><td>2.872 GiB</td><td>2.895 GiB</td></tr>
+        <tr><td>2 GiB</td><td>success</td><td>1.935 GiB</td><td>1.957 GiB</td></tr>
+        <tr><td>1 GiB</td><td>success</td><td>0.998 GiB</td><td>1.004 GiB</td></tr>
+      </tbody>
+    </table>
+    <p>The lowest tested configuration succeeded with a 1 GiB per-GPU cap and 64 GiB CPU offload budget. This is an observed lower bound for this short prompt and 16-token trial, not a universal minimum: longer prompts, larger outputs, different Transformers versions, or other processes may require more VRAM. The raw measurements are preserved in <a href="gpu_memory_results.json"><code>docs/gpu_memory_results.json</code></a>.</p>
     <div class="note">This is a Transformers experiment, not a vLLM configuration. The existing vLLM detection runners remain separate because they deliberately handle multimodal image workflows.</div>
   </section>
 </main>
